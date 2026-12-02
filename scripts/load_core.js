@@ -3,9 +3,10 @@
 // and the Node runner shares the exact same code. Also holds the command-line helpers every script uses.
 const fs = require('node:fs');
 const path = require('node:path');
+const { readApiKey } = require('./dfcApiKey');
 
 const HTML_PATH = path.join(__dirname, '..', 'orange_skin.html');
-const KEY_ENV_NAME = 'DFC_OPENROUTER_API_KEY';
+const KEY_NAME = 'DFC_OPENROUTER_API_KEY';
 const CORE_SCRIPT_PATTERN = /<script id="core">([\s\S]*?)<\/script>/;
 
 function readPage() {
@@ -43,11 +44,9 @@ function readNumberArgument(name) {
     return value;
 }
 
-// The OpenRouter key: --key=..., else the environment variable named by KEY_ENV_NAME.
+// The OpenRouter key: --key=..., else the DPAPI key file named by KEY_NAME (dfcApiKey.js).
 function requireApiKey() {
-    const apiKey = readArgument('key') || process.env[KEY_ENV_NAME];
-    if (!apiKey) throw new Error(`pass --key=... or set ${KEY_ENV_NAME}`);
-    return apiKey;
+    return readArgument('key') || readApiKey(KEY_NAME);
 }
 
 // A call cache that keeps each entry as <directory>/<key>.json.
