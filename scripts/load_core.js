@@ -3,7 +3,7 @@
 // and the Node runner shares the exact same code. Also holds the command-line helpers every script uses.
 const fs = require('node:fs');
 const path = require('node:path');
-const { readApiKey } = require('./dfcApiKey');
+const { readSecret } = require('./dfcSecret');
 
 const HTML_PATH = path.join(__dirname, '..', 'orange_skin.html');
 const KEY_NAME = 'DFC_OPENROUTER_API_KEY';
@@ -44,9 +44,9 @@ function readNumberArgument(name) {
     return value;
 }
 
-// The OpenRouter key: --key=..., else the DPAPI key file named by KEY_NAME (dfcApiKey.js).
+// The OpenRouter key: --key=..., else the DPAPI secret file named by KEY_NAME (dfcSecret.js).
 function requireApiKey() {
-    return readArgument('key') || readApiKey(KEY_NAME);
+    return readArgument('key') || readSecret(KEY_NAME);
 }
 
 // A call cache that keeps each entry as <directory>/<key>.json.
