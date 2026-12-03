@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-mz2djQ5kFxQ6f+q2tczvqKTMEuE5rbfCpCDkPpCwRrE=' 'sha256-BJ2G6fXKC04OvRTsLcIgZ+t/gIBE+yqmY1v+DftaVOk='; style-src 'sha256-glmOCsOEGo397Qojsk93zBgvRE09Rtlow5TpflFN4Xk='; connect-src https://openrouter.ai https://hn.algolia.com https://hacker-news.firebaseio.com https://api.keenable.ai; img-src data:; font-src data:; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-ieUsOXKgDBAlYjzMfqlFH+5JsNMWrIqd+J0NJr7Qyz4=' 'sha256-aowiOlhmb3BKDOIIUBkgbWUyc6jpKjmskZaf2hL3bAk='; style-src 'sha256-5+Waxun+eLcEJQ5n8OVSkYHfIWDS1fwQ5nmOpigSH2w='; connect-src https://openrouter.ai https://hn.algolia.com https://hacker-news.firebaseio.com https://api.keenable.ai; img-src data:; font-src data:; base-uri 'none'; form-action 'none'">
 <title>Orange Skin - Hacker News Skimmer</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 32 32%27%3E%3Crect width=%2732%27 height=%2732%27 fill=%27%23ff6600%27/%3E%3Ctext x=%2716%27 y=%2721%27 font-family=%27sans-serif%27 font-weight=%27bold%27 font-size=%2714%27 text-anchor=%27middle%27 fill=%27white%27%3EOS%3C/text%3E%3C/svg%3E">
 <style>
@@ -128,7 +128,8 @@ input[type="number"] { width: 5em; }
 .thread-controls { position: relative; display: flex; align-items: center; flex-wrap: wrap; gap: 0.4rem; }
 .thread-controls label, .thread-controls .story-scope { margin-right: 0; }
 .story-scope { display: inline-flex; margin-right: 1rem; vertical-align: middle; }
-.story-scope button { margin: 0; }
+/* A double tap on Front page advances its page; manipulation keeps the browser from zooming on that double tap. */
+.story-scope button { margin: 0; touch-action: manipulation; }
 .story-scope button[aria-pressed="true"] { font-weight: bold; }
 :where(.old-school) .story-scope button { border-radius: 0; }
 :where(.old-school) .story-scope button:first-child { border-radius: 8px 0 0 8px; }
@@ -435,7 +436,7 @@ button { margin-right: 0.5rem; }
 <script id="core">
 // Core pipeline: no DOM access. Shared by the page script and by Node (scripts/*.js, through scripts/load_core.js).
 
-// The Front page button cycles through FRONT_PAGE_COUNT disjoint pages of FRONT_PAGE_SIZE ranked stories.
+// A double click on the Front page button cycles through FRONT_PAGE_COUNT disjoint pages of FRONT_PAGE_SIZE ranked stories.
 const FRONT_PAGE_SIZE = 30;
 const FRONT_PAGE_COUNT = 3;
 
@@ -5224,6 +5225,11 @@ let listStories = [];
 let activeIndex = -1;
 let storyScope = 'front';
 let frontPageIndex = 0;
+// A second Front page click within FRONT_PAGE_DOUBLE_CLICK_MS of the first advances to the next front page; a single
+// click only selects Front page, so a stray click or tap keeps the list in view. The page times the clicks itself
+// instead of listening for dblclick, because a touch-screen browser may not fire dblclick for a double tap.
+const FRONT_PAGE_DOUBLE_CLICK_MS = 500;
+let lastFrontPageClickTime = -Infinity;
 
 function frontPageLabel() {
     return frontPageIndex === 0 ? HEADER_HOME_PAGE : `${HEADER_HOME_PAGE} +${frontPageIndex}`;
@@ -5539,9 +5545,11 @@ function refreshList() {
     }
 }
 
-function selectStoryScope(scope, { focus = true, toggle = false } = {}) {
+function selectStoryScope(scope, { focus = true, advance = false } = {}) {
     if (pageBusy()) return;
-    frontPageIndex = toggle && scope === 'front' && storyScope === 'front' && !articleModeSelected ? (frontPageIndex + 1) % FRONT_PAGE_COUNT : 0;
+    const stayOnFrontPage = scope === 'front' && storyScope === 'front' && !articleModeSelected;
+    if (!stayOnFrontPage) frontPageIndex = 0;
+    else if (advance) frontPageIndex = (frontPageIndex + 1) % FRONT_PAGE_COUNT;
     if (articleModeSelected) { resetLoadedSource(); updateEstimate(); }
     storyScope = scope;
     showArticleMode(false);
@@ -5550,7 +5558,8 @@ function selectStoryScope(scope, { focus = true, toggle = false } = {}) {
     elements.searchAllScope.setAttribute('aria-pressed', String(!frontPage));
     elements.frontPageScope.textContent = frontPageLabel();
     const nextIndex = frontPage ? (frontPageIndex + 1) % FRONT_PAGE_COUNT : 0;
-    elements.frontPageScope.title = `Show stories ${nextIndex * FRONT_PAGE_SIZE + 1}-${(nextIndex + 1) * FRONT_PAGE_SIZE}`;
+    const titleAction = frontPage ? 'Double-click or double-tap to show' : 'Show';
+    elements.frontPageScope.title = `${titleAction} stories ${nextIndex * FRONT_PAGE_SIZE + 1}-${(nextIndex + 1) * FRONT_PAGE_SIZE}`;
     elements.threadId.placeholder = frontPage ? `filter ${frontPageLabel().toLowerCase()}, or id` : 'search all stories, or id';
     searchLatest.cancel();
     closeList();
@@ -7011,7 +7020,12 @@ elements.articleScope.addEventListener('click', selectArticleMode);
 elements.articleText.addEventListener('input', loadArticleDraft);
 elements.articleTitle.addEventListener('input', loadArticleDraft);
 
-elements.frontPageScope.addEventListener('click', () => selectStoryScope('front', { toggle: true }));
+elements.frontPageScope.addEventListener('click', event => {
+    const doubleClick = event.timeStamp - lastFrontPageClickTime <= FRONT_PAGE_DOUBLE_CLICK_MS;
+    // A third quick click starts a new pair, so a triple click advances once.
+    lastFrontPageClickTime = doubleClick ? -Infinity : event.timeStamp;
+    selectStoryScope('front', { advance: doubleClick });
+});
 elements.searchAllScope.addEventListener('click', () => selectStoryScope('search'));
 // The list opens on focus, click, or typing; arrows move the highlight, Enter picks it (or loads a typed
 // id), Escape closes; leaving the box closes it too. A press inside the list keeps the focus in the box.
