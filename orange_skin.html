@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-ieUsOXKgDBAlYjzMfqlFH+5JsNMWrIqd+J0NJr7Qyz4=' 'sha256-aowiOlhmb3BKDOIIUBkgbWUyc6jpKjmskZaf2hL3bAk='; style-src 'sha256-5+Waxun+eLcEJQ5n8OVSkYHfIWDS1fwQ5nmOpigSH2w='; connect-src https://openrouter.ai https://hn.algolia.com https://hacker-news.firebaseio.com https://api.keenable.ai; img-src data:; font-src data:; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-ieUsOXKgDBAlYjzMfqlFH+5JsNMWrIqd+J0NJr7Qyz4=' 'sha256-r0xCGQLJku/eOR9rC3PZMVko+INR7sdmFRyZMa4ZiBc='; style-src 'sha256-5+Waxun+eLcEJQ5n8OVSkYHfIWDS1fwQ5nmOpigSH2w='; connect-src https://openrouter.ai https://hn.algolia.com https://hacker-news.firebaseio.com https://api.keenable.ai; img-src data:; font-src data:; base-uri 'none'; form-action 'none'">
 <title>Orange Skin - Hacker News Skimmer</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 32 32%27%3E%3Crect width=%2732%27 height=%2732%27 fill=%27%23ff6600%27/%3E%3Ctext x=%2716%27 y=%2721%27 font-family=%27sans-serif%27 font-weight=%27bold%27 font-size=%2714%27 text-anchor=%27middle%27 fill=%27white%27%3EOS%3C/text%3E%3C/svg%3E">
 <style>
@@ -290,7 +290,7 @@ button { margin-right: 0.5rem; }
 </head>
 <body>
 <h1><span class="title-text">Orange Skin</span><span class="title-boxes"><label title="The 1990 Macintosh look; untick for a plain page styled as Hacker News is; remembered in this browser"><input id="old-school" type="checkbox"> Old School</label>
-<label title="Show forecasts, costs, times, cache counts, the model pickers, One-pass analysis, and the share slider; remembered in this browser"><input id="verbose" type="checkbox"> Verbose</label></span></h1>
+<label title="Show forecasts, costs, times, cache counts, the model pickers, One-pass analysis, and the share slider; remembered in this browser"><input id="verbose" type="checkbox"> Verbose</label><button id="open-copy" type="button" title="Open this page again in a new tab, at its front page, to run another thread at the same time">Open copy</button></span></h1>
 <div class="row thread-controls">
 <span class="story-scope" role="group" aria-label="Story source">
 <button id="front-page-scope" type="button" aria-pressed="true">Front page</button>
@@ -4310,6 +4310,7 @@ const elements = {
     wipeKey: document.getElementById('wipe-key'),
     oldSchool: document.getElementById('old-school'),
     verbose: document.getElementById('verbose'),
+    openCopy: document.getElementById('open-copy'),
     groupBy: document.getElementById('group-by'),
     run: document.getElementById('run'),
     runHint: document.getElementById('run-hint'),
@@ -7271,6 +7272,16 @@ elements.keenableDeleteKey.addEventListener('click', () => {
 });
 refreshKeenableState();
 elements.verbose.checked = document.documentElement.classList.contains(VERBOSE_CLASS);
+// The copy opens at the page's own address without the run selection in the query, so it starts at the
+// front page instead of repeating this tab's run. location.origin is "null" for a file:// page, so the
+// address comes from location.href.
+elements.openCopy.addEventListener('click', () => {
+    const url = new URL(location.href);
+    url.search = '';
+    url.hash = '';
+    window.open(url.toString(), '_blank', 'noopener');
+});
+
 elements.verbose.addEventListener('change', () => {
     const verbose = elements.verbose.checked;
     document.documentElement.classList.toggle(VERBOSE_CLASS, verbose);
